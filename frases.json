@@ -23,6 +23,9 @@
   },
   {
    "nombre": "Doja Cat"
+  },
+  {
+   "nombre": "Charli xcx"
   }
  ],
  "clips": [
@@ -30,7 +33,7 @@
    "id": "saludo-manana-1",
    "tipo": "saludo",
    "franja": "manana",
-   "texto": "[excited] ¡Buenos días! Aquí Mimi, abriendo la transmisión de MNZ FM. Hoy la mezcla trae a The Weeknd, Tame Impala, BROCKHAMPTON, Silk Sonic, Solange y Doja Cat, y yo voy a estar por aquí entre canción y canción, contándote lo que sé. Acomódate, que el día empieza con buena música."
+   "texto": "[excited] ¡Buenos días! Aquí Mimi, abriendo la transmisión de MNZ FM. Hoy la mezcla trae a The Weeknd, Tame Impala, BROCKHAMPTON, Silk Sonic, Solange, Doja Cat y Charli xcx, y yo voy a estar por aquí entre canción y canción, contándote lo que sé. Acomódate, que el día empieza con buena música."
   },
   {
    "id": "saludo-manana-2",
@@ -271,6 +274,34 @@
    "texto": "Sigue Doja Cat. Cuidado, que esta pega y no se despega."
   },
   {
+   "id": "intro-despues-charli-xcx-1",
+   "tipo": "intro",
+   "momento": "despues",
+   "artista": "Charli xcx",
+   "texto": "[excited] ¡Eso fue Charli xcx! Pura fiesta, sin pedir perdón."
+  },
+  {
+   "id": "intro-despues-charli-xcx-2",
+   "tipo": "intro",
+   "momento": "despues",
+   "artista": "Charli xcx",
+   "texto": "Acabas de escuchar a Charli xcx. [laughs] Y yo ya me quedé con ganas de bailar."
+  },
+  {
+   "id": "intro-antes-charli-xcx-1",
+   "tipo": "intro",
+   "momento": "antes",
+   "artista": "Charli xcx",
+   "texto": "Y ahora, Charli xcx. [excited] Que empiece la fiesta."
+  },
+  {
+   "id": "intro-antes-charli-xcx-2",
+   "tipo": "intro",
+   "momento": "antes",
+   "artista": "Charli xcx",
+   "texto": "Sigue Charli xcx. Sube el volumen, que esto pide pista de baile."
+  },
+  {
    "id": "dato-cancion-weeknd-blinding-lights",
    "tipo": "dato",
    "ambito": "cancion",
@@ -341,6 +372,14 @@
    "artista": "Doja Cat",
    "cancion": "Kiss Me More",
    "texto": "Kiss Me More, de Doja Cat con SZA, ganó el Grammy a mejor interpretación pop de dúo o grupo. Cuando dos voces se llevan así de bien, hasta los premios lo notan."
+  },
+  {
+   "id": "dato-cancion-charli-xcx-von-dutch",
+   "tipo": "dato",
+   "ambito": "cancion",
+   "artista": "Charli xcx",
+   "cancion": "Von dutch",
+   "texto": "Von dutch, de Charli xcx, ganó el Grammy a mejor grabación de dance pop en 2025, una de las tres victorias que consiguió ese año con Brat."
   },
   {
    "id": "dato-album-weeknd-house-of-balloons",
@@ -503,6 +542,14 @@
    "texto": "Planet Her, de Doja Cat, salió en 2021 y está lleno de imaginería espacial: planetas, extraterrestres, todo muy intergaláctico. [laughs] Si algún día aterrizan visitantes de otro planeta, ya saben qué disco pedir."
   },
   {
+   "id": "dato-album-charli-xcx-brat",
+   "tipo": "dato",
+   "ambito": "album",
+   "artista": "Charli xcx",
+   "album": "brat",
+   "texto": "Brat, de Charli xcx, salió en junio de 2024, y fue su sexto álbum de estudio. [excited] Ganó tres premios Grammy en 2025, entre ellos mejor álbum de dance y electrónica, y fueron sus primeros Grammys."
+  },
+  {
    "id": "dato-artista-weeknd-1",
    "tipo": "dato",
    "ambito": "artista",
@@ -655,6 +702,34 @@
    "ambito": "artista",
    "artista": "Doja Cat",
    "texto": "Doja Cat empezó subiendo música a SoundCloud cuando todavía era adolescente, y esas canciones terminaron llamando la atención de un sello discográfico. [excited] Subir tus canciones a internet puede cambiarte la vida. A ella se la cambió."
+  },
+  {
+   "id": "dato-artista-charli-xcx-1",
+   "tipo": "dato",
+   "ambito": "artista",
+   "artista": "Charli xcx",
+   "texto": "Charli xcx se llama en realidad Charlotte Emma Aitchison, y nació en Cambridge, Inglaterra, en 1992. [laughs] Y lo del xcx no significa nada: según ella, simplemente le gustaba cómo se veía y cómo sonaba."
+  },
+  {
+   "id": "dato-artista-charli-xcx-2",
+   "tipo": "dato",
+   "ambito": "artista",
+   "artista": "Charli xcx",
+   "texto": "Charli xcx está detrás de canciones que quizás conoces sin saber que tienen su mano. Escribió I Love It junto al productor Patrik Berger, y la cantó con Icona Pop en 2012. [excited] Llegó al número uno en el Reino Unido y al séptimo lugar de la lista Hot 100 en Estados Unidos."
+  },
+  {
+   "id": "dato-artista-charli-xcx-3",
+   "tipo": "dato",
+   "ambito": "artista",
+   "artista": "Charli xcx",
+   "texto": "Fancy, de Iggy Azalea, también lleva la firma de Charli xcx: la coescribió y canta el estribillo. En 2014 estuvo siete semanas seguidas en el número uno de la lista Hot 100. [whispers] Ella, detrás de ese estribillo que todo el mundo cantaba."
+  },
+  {
+   "id": "dato-artista-charli-xcx-4",
+   "tipo": "dato",
+   "ambito": "artista",
+   "artista": "Charli xcx",
+   "texto": "[laughs] Boom Clap, de Charli xcx, la escribió primero pensando en el regreso musical de Hilary Duff, pero el equipo de Duff la rechazó. Charli la hizo suya, y terminó siendo el sencillo principal de la banda sonora de Bajo la misma estrella, en 2014. Llegó al octavo lugar de la lista Hot 100."
   },
   {
    "id": "gracioso-1",

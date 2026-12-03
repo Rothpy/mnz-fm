@@ -456,6 +456,7 @@
   <audio id="audio"></audio>
   <input type="file" id="selector" accept="audio/*" multiple hidden>
   <input type="file" id="selectorVideo" accept="video/*" hidden>
+  <input type="file" id="selectorPortadas" accept="video/mp4,image/jpeg,image/png,.mp4,.jpg,.jpeg,.png" multiple hidden>
 
   <!-- PROGRAMA: lo que hace la página -->
   <script>
@@ -483,7 +484,7 @@
 
     // ========== Elementos de la página ==========
     const vista = $("vista"), audio = $("audio");
-    const selector = $("selector"), selectorVideo = $("selectorVideo");
+    const selector = $("selector"), selectorVideo = $("selectorVideo"), selectorPortadas = $("selectorPortadas");
     const miniPortada = $("miniPortada"), miniNombre = $("miniNombre"), miniArtista = $("miniArtista");
     const reproductor = $("reproductor"), fondo = $("fondo");
     const arteImg = $("arteImg"), arteVideo = $("arteVideo");
@@ -496,6 +497,7 @@
     let canciones = [];            // toda la biblioteca
     let favoritos = new Set();     // ids de canciones favoritas
     let clavesAnimadas = new Set();// álbumes que tienen portada animada
+    const portadasAlbum = new Map();   // álbum -> imagen (JPG) que importaste; si no hay, se usa la de la canción
     let cargada = false;
 
     let cancion = null;            // la canción que suena
@@ -511,11 +513,12 @@
     // ========== Base de datos (así la app recuerda todo) ==========
     function abrirBD() {
       return new Promise((ok, fallo) => {
-        const peticion = indexedDB.open("mi-radio", 2);
+        const peticion = indexedDB.open("mi-radio", 3);
         peticion.onupgradeneeded = () => {
           const d = peticion.result;
           if (!d.objectStoreNames.contains("canciones")) d.createObjectStore("canciones", { keyPath: "id", autoIncrement: true });
           if (!d.objectStoreNames.contains("animadas")) d.createObjectStore("animadas", { keyPath: "clave" });
+          if (!d.objectStoreNames.contains("portadas")) d.createObjectStore("portadas", { keyPath: "clave" });
         };
         peticion.onsuccess = () => ok(peticion.result);
         peticion.onerror = () => fallo(peticion.error);
@@ -570,12 +573,82 @@
     const cmp = (a, b) => (a || "").localeCompare(b || "", "es", { sensitivity: "base", numeric: true });
     const porPista = (a, b) => (a.pista || 0) - (b.pista || 0) || cmp(a.titulo, b.titulo);
     const porAlbumYPista = (a, b) => cmp(a.album, b.album) || porPista(a, b);
-    const porGeneral = (a, b) => cmp(a.artista, b.artista) || cmp(a.album, b.album) || porPista(a, b);
+    const porGeneral = (a, b) => cmp(nombreArtista(a), nombreArtista(b)) || cmp(a.album, b.album) || porPista(a, b);
 
-    const nombreArtista = (c) => c.artista || "Artista desconocido";
+    // Lo que se muestra en cada canción: los créditos completos, tal como vienen en el archivo
+    const textoArtista = (c) => c.artista || "Artista desconocido";
+
+    // Con quién se agrupa la canción (artistas y álbumes). Así una colaboración ("BROCKHAMPTON, Danny Brown")
+    // queda en el mismo álbum que el resto, y Silk Sonic no se parte en Bruno Mars y Anderson .Paak.
+    //  1) si el archivo trae "artista del álbum", se usa ese
+    //  2) si el primer artista es uno de los de la radio (o un grupo de varios nombres, como Silk Sonic), se usa su nombre
+    //  3) si no, se quita el "feat. ..." y se usa el primero
+    const cachePrincipal = new Map();
+    const nombreArtista = (c) => {
+      let r = cachePrincipal.get(c.id);
+      if (r === undefined) { r = calcularPrincipal(c); cachePrincipal.set(c.id, r); }
+      return r;
+    };
     const claveAlbum = (c) => nombreArtista(c) + "||" + (c.album || "Sin álbum");
+    const portadaDe = (c) => portadasAlbum.get(claveAlbum(c)) || c.portada;
+    const partesArtista = (t) => String(t || "").split(/\s*(?:,|;|\/|&|\bfeat\.?|\bft\.?|\bfeaturing\b)\s*/i).map(x => x.trim()).filter(Boolean);
+    const sinColaboradores = (t) => String(t).replace(/\s*[\(\[]\s*(?:feat\.?|ft\.?|featuring)\b[^\)\]]*[\)\]]/gi, "")
+      .split(/\s+(?:feat\.?|ft\.?|featuring)\s+/i)[0].trim() || String(t).trim();
+
+    // El artista de la radio que aparece primero en el texto (con soloAlias, solo los grupos de varios nombres)
+    function artistaConocido(texto, soloAlias) {
+      const t = compacto(texto);
+      if (!t) return null;
+      let mejor = null, pos = Infinity;
+      for (const a of artistasRadio()) {
+        for (const n of (soloAlias ? (a.alias || []) : [a.nombre, ...(a.alias || [])])) {
+          const k = compacto(n), i = k ? t.indexOf(k) : -1;
+          if (i >= 0 && i < pos) { pos = i; mejor = a; }
+        }
+      }
+      return mejor;
+    }
+
+    function calcularPrincipal(c) {
+      const alb = String(c.artistaAlbum || "").trim(), art = String(c.artista || "").trim();
+      if (alb) { const k = artistaConocido(alb); return k ? k.nombre : sinColaboradores(alb); }
+      if (!art) return "Artista desconocido";
+      const k = artistaConocido(partesArtista(art)[0] || art) || artistaConocido(art, true);
+      return k ? k.nombre : sinColaboradores(art);
+    }
 
     function ordenar() { canciones.sort(porGeneral); }
+
+    // Al terminar de cargar la biblioteca y frases.json (lo que ocurra último): reagrupa con la lista de artistas final
+    let frasesIntentadas = false;
+    async function reagrupar() {
+      if (!cargada || !frasesIntentadas) return;
+      cachePrincipal.clear();
+      ordenar();
+      renderizar();
+      try { await migrarAnimadas(); } catch (e) {}
+    }
+
+    // Las portadas animadas se guardan por "Artista||Álbum". Si una canción cambió de grupo, pasa su video a la clave nueva.
+    async function migrarAnimadas() {
+      if (!clavesAnimadas.size) return;
+      const actuales = new Set(canciones.map(claveAlbum));
+      const destinos = new Set();
+      const mover = new Map();
+      for (const c of canciones) {
+        const vieja = (c.artista || "Artista desconocido") + "||" + (c.album || "Sin álbum");
+        const nueva = claveAlbum(c);
+        if (vieja === nueva || mover.has(vieja) || destinos.has(nueva)) continue;
+        if (clavesAnimadas.has(vieja) && !clavesAnimadas.has(nueva) && !actuales.has(vieja)) { mover.set(vieja, nueva); destinos.add(nueva); }
+      }
+      for (const [vieja, nueva] of mover) {
+        const registro = await transaccion("animadas", "readonly", s => s.get(vieja));
+        if (!registro) continue;
+        await transaccion("animadas", "readwrite", s => { s.put({ ...registro, clave: nueva }); s.delete(vieja); });
+        clavesAnimadas.delete(vieja); clavesAnimadas.add(nueva);
+      }
+      if (mover.size) renderizar();
+    }
 
     function agrupar() {
       const albumes = new Map(), artistas = new Map();
@@ -587,13 +660,13 @@
           albumes.set(ka, a);
         }
         a.canciones.push(c);
-        if (!a.portada && c.portada) a.portada = c.portada;
+        if (!a.portada && portadaDe(c)) a.portada = portadaDe(c);
         a.ultimoId = Math.max(a.ultimoId, c.id);
 
         let r = artistas.get(nombreArtista(c));
         if (!r) { r = { nombre: nombreArtista(c), canciones: [], portada: null }; artistas.set(r.nombre, r); }
         r.canciones.push(c);
-        if (!r.portada && c.portada) r.portada = c.portada;
+        if (!r.portada && portadaDe(c)) r.portada = portadaDe(c);
       }
       albumes.forEach(a => a.canciones.sort(porPista));
       artistas.forEach(r => r.canciones.sort(porAlbumYPista));
@@ -652,13 +725,13 @@
         if (opc.numeros) {
           li.append(el("div", "numero", String(c.pista || i + 1)));
         } else {
-          const p = crearPortada(c.portada);
+          const p = crearPortada(portadaDe(c));
           p.append(barritas());
           li.append(p);
         }
         const t = el("div", "fila-texto");
         t.append(el("div", "nombre", c.titulo));
-        if (!opc.numeros) t.append(el("div", "artista", nombreArtista(c)));
+        if (!opc.numeros) t.append(el("div", "artista", textoArtista(c)));
         li.append(t);
         li.addEventListener("click", () => reproducirLista(lista, i));
         ul.append(li);
@@ -915,15 +988,18 @@
 
     // ========== Importar canciones ==========
     function leerEtiquetas(archivo) {
-      const porDefecto = { titulo: archivo.name.replace(/\.[^/.]+$/, ""), artista: "", album: "", pista: 0, portadaBlob: null };
+      const porDefecto = { titulo: archivo.name.replace(/\.[^/.]+$/, ""), artista: "", artistaAlbum: "", album: "", pista: 0, portadaBlob: null };
       return new Promise(resolver => {
         if (typeof jsmediatags === "undefined") return resolver(porDefecto);
         jsmediatags.read(archivo, {
           onSuccess: (resultado) => {
             const t = resultado.tags;
+            const texto = (x) => x == null ? "" : typeof x === "string" ? x : (x.data != null ? String(x.data) : "");
             resolver({
               titulo: t.title || porDefecto.titulo,
               artista: t.artist || "",
+              // "artista del álbum": cada formato lo guarda con otro nombre; usamos el que haya
+              artistaAlbum: texto(t.TPE2) || texto(t.albumartist) || texto(t.album_artist) || texto(t.ALBUMARTIST) || texto(t.aART) || "",
               album: t.album || "",
               pista: parseInt(t.track, 10) || 0,
               portadaBlob: t.picture ? new Blob([new Uint8Array(t.picture.data)], { type: t.picture.format }) : null
@@ -950,7 +1026,7 @@
         const datos = await leerEtiquetas(archivo);
         const ficha = {
           archivo, nombreArchivo: archivo.name, tamano: archivo.size,
-          titulo: datos.titulo, artista: datos.artista, album: datos.album,
+          titulo: datos.titulo, artista: datos.artista, artistaAlbum: datos.artistaAlbum, album: datos.album,
           pista: datos.pista, portadaBlob: datos.portadaBlob
         };
         try {
@@ -968,10 +1044,73 @@
       else aviso(nuevas > 0 ? `Se añadieron ${nuevas} canciones` : "Esas canciones ya estaban");
     });
 
+    // ========== Importar portadas en bloque ==========
+    // Se eligen varios archivos a la vez. Cada uno se asigna al álbum cuyo nombre aparece en el nombre del archivo
+    // (por ejemplo "Currents.mp4" o "Tame Impala - Currents.jpg"). Los MP4 pasan a ser la portada animada
+    // y los JPG la portada fija; si un álbum solo tiene JPG, se queda con el JPG.
+    const esVideoPortada = (f) => /^video\//.test(f.type) || /\.(mp4|m4v|mov)$/i.test(f.name);
+    const esImagenPortada = (f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name);
+
+    function albumParaArchivo(nombreArchivo, albumes) {
+      const base = compacto(nombreArchivo.replace(/\.[^/.]+$/, ""));
+      if (!base) return null;
+      let mejor = null, puntos = 0;
+      for (const a of albumes) {
+        const ca = compacto(a.nombre), cartista = compacto(a.artista);
+        if (!ca) continue;
+        let p = 0;
+        if (base === ca) p = 1000;
+        else if (ca.length >= 2 && base.includes(ca)) p = ca.length * 2;          // el archivo dice el nombre completo del álbum
+        else if (base.length >= 4 && ca.includes(base)) p = base.length;          // el archivo dice solo una parte del nombre
+        if (p && cartista && base.includes(cartista)) p += 3;                      // y además nombra al artista
+        if (p > puntos) { puntos = p; mejor = a; }
+      }
+      return mejor;
+    }
+
+    selectorPortadas.addEventListener("change", async () => {
+      const archivos = Array.from(selectorPortadas.files);
+      selectorPortadas.value = "";
+      if (!archivos.length) return;
+      if (!canciones.length) { aviso("Primero añade canciones, para saber a qué álbum van las portadas."); return; }
+      const albumes = agrupar().albumes;
+      let animadas = 0, fijas = 0;
+      const sinAsignar = [];
+      aviso(`Asignando ${archivos.length} archivos...`, 0);
+      for (const f of archivos) {
+        const video = esVideoPortada(f), imagen = !video && esImagenPortada(f);
+        const album = (video || imagen) ? albumParaArchivo(f.name, albumes) : null;
+        if (!album) { sinAsignar.push(f.name); continue; }
+        try {
+          if (video) {
+            await transaccion("animadas", "readwrite", s => s.put({ clave: album.clave, video: f, nombre: f.name }));
+            clavesAnimadas.add(album.clave);
+            animadas++;
+          } else {
+            await transaccion("portadas", "readwrite", s => s.put({ clave: album.clave, imagen: f, nombre: f.name }));
+            const anterior = portadasAlbum.get(album.clave);
+            portadasAlbum.set(album.clave, URL.createObjectURL(f));
+            if (anterior) URL.revokeObjectURL(anterior);
+            fijas++;
+          }
+        } catch (e) { sinAsignar.push(f.name + " (no se pudo guardar)"); }
+      }
+      claveVideo = null;                 // fuerza a recargar el video de la canción que suena
+      if (cancion && !hablando) mostrarActual();   // vuelve a mostrar la portada (y su video) de la canción que suena
+      renderizar();
+      aviso(`Portadas: ${animadas} animadas y ${fijas} fijas` + (sinAsignar.length ? `. Sin asignar: ${sinAsignar.length}` : ""), 4000);
+      if (sinAsignar.length) {
+        alert("No pude saber a qué álbum van estos archivos:\n\n" + sinAsignar.slice(0, 12).join("\n") +
+          (sinAsignar.length > 12 ? `\n... y ${sinAsignar.length - 12} más` : "") +
+          "\n\nPonles de nombre el del álbum (por ejemplo «Currents.mp4» o «Tame Impala - Currents.jpg») y vuelve a importarlos.");
+      }
+    });
+
     // ========== Menús de opciones ==========
     function menuBiblioteca() {
       mostrarHoja("Biblioteca", [
         { texto: "Añadir canciones", accion: () => selector.click() },
+        { texto: "Importar portadas (MP4 y JPG)…", accion: () => selectorPortadas.click() },
         { texto: "Vaciar biblioteca", peligro: true, accion: vaciarBiblioteca }
       ]);
     }
@@ -985,7 +1124,9 @@
       audio.removeAttribute("src");
       await transaccion("canciones", "readwrite", s => s.clear());
       await transaccion("animadas", "readwrite", s => s.clear());
-      canciones = []; clavesAnimadas = new Set(); favoritos = new Set(); guardarFavoritos();
+      await transaccion("portadas", "readwrite", s => s.clear());
+      portadasAlbum.forEach(u => URL.revokeObjectURL(u)); portadasAlbum.clear();
+      canciones = []; cachePrincipal.clear(); clavesAnimadas = new Set(); favoritos = new Set(); guardarFavoritos();
       cola = []; colaOriginal = []; pos = -1; cancion = null;
       quitarVideo();
       document.body.classList.remove("hay-cancion", "reproduciendo");
@@ -1152,17 +1293,18 @@
       const c = cancion;
       document.body.classList.add("hay-cancion");
       miniNombre.textContent = gNombre.textContent = c.titulo;
-      miniArtista.textContent = gArtista.textContent = nombreArtista(c);
-      ponerPortada(miniPortada, c.portada);
-      ponerPortada(arteImg, c.portada);
-      fondo.style.backgroundImage = c.portada ? `url(${c.portada})` : "none";
+      miniArtista.textContent = gArtista.textContent = textoArtista(c);
+      const imagen = portadaDe(c);
+      ponerPortada(miniPortada, imagen);
+      ponerPortada(arteImg, imagen);
+      fondo.style.backgroundImage = imagen ? `url(${imagen})` : "none";
       pintarFavorito();
       ponerVideo();
 
       if ("mediaSession" in navigator) {
         navigator.mediaSession.metadata = new MediaMetadata({
           title: c.titulo, artist: c.artista, album: c.album,
-          artwork: c.portada ? [{ src: c.portada }] : []
+          artwork: portadaDe(c) ? [{ src: portadaDe(c) }] : []
         });
       }
     }
@@ -1183,7 +1325,7 @@
     const ARTISTAS_POR_DEFECTO = [
       { nombre: "The Weeknd" }, { nombre: "Tame Impala" }, { nombre: "BROCKHAMPTON" },
       { nombre: "Silk Sonic", alias: ["Bruno Mars Anderson Paak", "Anderson Paak Bruno Mars"] },
-      { nombre: "Solange" }, { nombre: "Doja Cat" }
+      { nombre: "Solange" }, { nombre: "Doja Cat" }, { nombre: "Charli xcx" }
     ];
     let radioDatos = null;        // lo que dice frases.json
     let vozMimi = null;           // "audios" si hay audios generados, "movil" si habla con la voz del celular
@@ -1237,7 +1379,9 @@
         radioDatos = null;
         vozMimi = null;
       }
+      frasesIntentadas = true;
       if (pila[pila.length - 1].tipo === "radio") renderizar();
+      reagrupar();
     }
 
     // Descarga un audio de Mimi y devuelve su dirección (o null si no existe)
@@ -1686,10 +1830,13 @@
         bd = await abrirBD();
         canciones = await transaccion("canciones", "readonly", s => s.getAll());
         clavesAnimadas = new Set(await transaccion("animadas", "readonly", s => s.getAllKeys()));
+        const guardadas = await transaccion("portadas", "readonly", s => s.getAll());
+        (guardadas || []).forEach(r => portadasAlbum.set(r.clave, URL.createObjectURL(r.imagen)));
         canciones.forEach(prepararFicha);
         ordenar();
         cargada = true;
         renderizar();
+        reagrupar();
         if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
       } catch (error) {
         cargada = true;
