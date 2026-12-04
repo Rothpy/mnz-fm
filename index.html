@@ -163,40 +163,69 @@
     .sin-resultados { color: var(--texto2); text-align: center; padding: 50px 20px; }
 
     /* ---------- Barra de pestañas (abajo) ---------- */
+    /* Estilo «Liquid Glass»: cápsulas de vidrio que flotan y dejan ver (desenfocado) lo que hay detrás.
+       Para cambiar la transparencia, ajusta --vidrio-opacidad (más alto = más opaco) y --vidrio-blur. */
+    :root { --vidrio-opacidad: .28; --vidrio-blur: 22px; }
+    #tabs, #mini {
+      isolation: isolate;
+      background:
+        linear-gradient(160deg, rgba(255,255,255,.20) 0%, rgba(255,255,255,.04) 38%, rgba(255,255,255,.02) 62%, rgba(255,255,255,.12) 100%),
+        rgba(28,28,32,var(--vidrio-opacidad));
+      -webkit-backdrop-filter: blur(var(--vidrio-blur)) saturate(2.1) brightness(1.1);
+      backdrop-filter: blur(var(--vidrio-blur)) saturate(2.1) brightness(1.1);
+      box-shadow:
+        inset 0 1px 1px rgba(255,255,255,.35),
+        inset 0 -1px 1px rgba(255,255,255,.08),
+        inset 0 0 22px rgba(255,255,255,.06),
+        0 12px 32px rgba(0,0,0,.40), 0 2px 8px rgba(0,0,0,.28);
+    }
+    /* borde luminoso: más brillante arriba a la izquierda y abajo a la derecha, como el vidrio de verdad */
+    #tabs::before, #mini::before {
+      content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 1.2px; pointer-events: none; z-index: -1;
+      background: linear-gradient(140deg, rgba(255,255,255,.75), rgba(255,255,255,.08) 30%, rgba(255,255,255,.05) 70%, rgba(255,255,255,.5));
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor; mask-composite: exclude;
+    }
     #tabs {
       position: fixed; z-index: 5;
-      left: 10px; right: 10px; bottom: calc(10px + var(--seguro-abajo));
-      height: 62px; padding: 5px; border-radius: 31px;
+      left: 14px; right: 14px; bottom: calc(10px + var(--seguro-abajo));
+      height: 64px; padding: 5px; border-radius: 32px;
       display: flex;
-      background: rgba(44,44,46,.75);
-      -webkit-backdrop-filter: blur(24px) saturate(1.6);
-      backdrop-filter: blur(24px) saturate(1.6);
-      box-shadow: 0 6px 24px rgba(0,0,0,.5);
     }
     #tabs button {
-      flex: 1; border-radius: 26px;
+      flex: 1; border-radius: 27px; position: relative;
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-      font-size: 11px; font-weight: 500; color: #c7c7cc;
+      font-size: 11px; font-weight: 500; color: rgba(255,255,255,.78);
+      transition: background .25s, color .25s; text-shadow: 0 1px 6px rgba(0,0,0,.3);
     }
-    #tabs button.activo { color: var(--rojo); background: rgba(255,255,255,.12); }
+    /* la pestaña elegida es una burbuja de vidrio más clara */
+    #tabs button.activo {
+      color: var(--rojo);
+      background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,.08));
+      box-shadow: inset 0 1px 1px rgba(255,255,255,.45), inset 0 -1px 1px rgba(255,255,255,.1), 0 2px 8px rgba(0,0,0,.25);
+    }
     #tabs svg { width: 26px; height: 26px; }
+
+    @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+      #tabs, #mini { background: rgba(44,44,46,.94); }
+    }
+    @media (prefers-reduced-transparency: reduce) {
+      #tabs, #mini { background: rgba(44,44,46,.96); -webkit-backdrop-filter: none; backdrop-filter: none; }
+    }
 
     /* ---------- Mini reproductor ---------- */
     #mini {
       position: fixed; z-index: 5;
-      left: 10px; right: 10px;
-      bottom: calc(80px + var(--seguro-abajo));
-      height: 62px; border-radius: 16px; padding: 0 8px;
+      left: 14px; right: 14px;
+      bottom: calc(84px + var(--seguro-abajo));
+      height: 64px; border-radius: 32px; padding: 0 8px 0 9px;
       display: none; align-items: center; gap: 12px;
-      background: rgba(44,44,46,.82);
-      -webkit-backdrop-filter: blur(24px) saturate(1.6);
-      backdrop-filter: blur(24px) saturate(1.6);
-      box-shadow: 0 6px 24px rgba(0,0,0,.5);
     }
     body.hay-cancion #mini { display: flex; }
-    #mini .portada { width: 46px; height: 46px; }
+    #mini .portada { width: 48px; height: 48px; border-radius: 24px; }
     #mini .abrir { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; text-align: left; }
-    #mini .nombre { font-size: 15px; }
+    #mini .nombre { font-size: 15px; text-shadow: 0 1px 6px rgba(0,0,0,.35); }
+    #mini .artista { color: rgba(255,255,255,.78); text-shadow: 0 1px 6px rgba(0,0,0,.35); }
     #mini .controles-mini { display: flex; align-items: center; }
     #mini .controles-mini button { width: 46px; height: 46px; display: flex; align-items: center; justify-content: center; }
     #mini .controles-mini img { height: 22px; }
@@ -880,10 +909,12 @@
       // Los artistas de la emisora y cuántas canciones tienes de cada uno
       const info = el("div", "radio-info");
       info.append(el("h3", "", "Artistas de la emisora"));
+      info.append(el("div", "radio-nota", "La radio solo pone canciones que tengas en Favoritas (el corazón)."));
       artistasRadio().forEach(a => {
-        const n = canciones.filter(c => artistaRadio(c) === a).length;
+        const todas = canciones.filter(c => artistaRadio(c) === a);
+        const n = todas.filter(c => favoritos.has(c.id)).length;
         const fila = el("div", "radio-fila" + (n ? "" : " vacia"));
-        fila.append(el("span", "", a.nombre), el("span", "", n ? `${n} ${n === 1 ? "canción" : "canciones"}` : "sin canciones"));
+        fila.append(el("span", "", a.nombre), el("span", "", n ? `${n} de ${todas.length} favoritas` : (todas.length ? `0 de ${todas.length} favoritas` : "sin canciones")));
         info.append(fila);
       });
       vista.append(info);
@@ -1014,27 +1045,45 @@
       c.portada = c.portadaBlob ? URL.createObjectURL(c.portadaBlob) : null;
     }
 
+    // Guarda una canción en la biblioteca. Con "ruta" (importación de carpeta) también mira que no sea una repetida
+    // aunque se llame igual que otra de otro álbum. Devuelve { ficha, nueva } o { error: true }.
+    async function importarArchivo(archivo, ruta) {
+      const parecidas = canciones.filter(c => c.nombreArchivo === archivo.name && c.tamano === archivo.size);
+      if (parecidas.length && !ruta) return { ficha: parecidas[0], nueva: false };
+      const datos = await leerEtiquetas(archivo);
+      // Si el archivo no trae álbum o artista, se usan los nombres de las carpetas (Artista/Álbum/canción)
+      let album = datos.album, artista = datos.artista;
+      if (ruta && (!album || !artista)) {
+        const carpetas = ruta.filter(x => !/^(cd|disc|disco|vol(ume)?)\s*\d+$/i.test(x));
+        if (!album && carpetas.length) album = carpetas[carpetas.length - 1];
+        if (!artista && carpetas.length > 1) artista = carpetas[carpetas.length - 2];
+      }
+      if (parecidas.length) {
+        const igual = parecidas.find(c => c.titulo === datos.titulo && (c.album || "") === (album || ""));
+        if (igual) return { ficha: igual, nueva: false };
+      }
+      const ficha = {
+        archivo, nombreArchivo: archivo.name, tamano: archivo.size,
+        titulo: datos.titulo, artista, artistaAlbum: datos.artistaAlbum, album,
+        pista: datos.pista, portadaBlob: datos.portadaBlob
+      };
+      try {
+        ficha.id = await transaccion("canciones", "readwrite", s => s.add(ficha));
+      } catch (error) { return { error: true }; }
+      prepararFicha(ficha);
+      canciones.push(ficha);
+      return { ficha, nueva: true };
+    }
+
     selector.addEventListener("change", async () => {
       const archivos = Array.from(selector.files);
       let nuevas = 0, fallo = false;
 
       for (let n = 0; n < archivos.length; n++) {
-        const archivo = archivos[n];
         aviso(`Importando ${n + 1} de ${archivos.length}...`, 0);
-        if (canciones.some(c => c.nombreArchivo === archivo.name && c.tamano === archivo.size)) continue;
-
-        const datos = await leerEtiquetas(archivo);
-        const ficha = {
-          archivo, nombreArchivo: archivo.name, tamano: archivo.size,
-          titulo: datos.titulo, artista: datos.artista, artistaAlbum: datos.artistaAlbum, album: datos.album,
-          pista: datos.pista, portadaBlob: datos.portadaBlob
-        };
-        try {
-          ficha.id = await transaccion("canciones", "readwrite", s => s.add(ficha));
-        } catch (error) { fallo = true; break; }
-        prepararFicha(ficha);
-        canciones.push(ficha);
-        nuevas++;
+        const r = await importarArchivo(archivos[n]);
+        if (r.error) { fallo = true; break; }
+        if (r.nueva) nuevas++;
       }
 
       selector.value = "";
@@ -1044,13 +1093,12 @@
       else aviso(nuevas > 0 ? `Se añadieron ${nuevas} canciones` : "Esas canciones ya estaban");
     });
 
-    // ========== Importar portadas en bloque ==========
-    // Se eligen varios archivos a la vez. Cada uno se asigna al álbum cuyo nombre aparece en el nombre del archivo
-    // (por ejemplo "Currents.mp4" o "Tame Impala - Currents.jpg"). Los MP4 pasan a ser la portada animada
-    // y los JPG la portada fija; si un álbum solo tiene JPG, se queda con el JPG.
+    // ========== Portadas (MP4 animadas y JPG fijas) ==========
+    // Los MP4 pasan a ser la portada animada del álbum y los JPG la portada fija; si un álbum solo tiene JPG, se queda con el JPG.
     const esVideoPortada = (f) => /^video\//.test(f.type) || /\.(mp4|m4v|mov)$/i.test(f.name);
     const esImagenPortada = (f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp)$/i.test(f.name);
 
+    // ¿A qué álbum va este archivo según su nombre? (por ejemplo "Currents.mp4" o "Tame Impala - Currents.jpg")
     function albumParaArchivo(nombreArchivo, albumes) {
       const base = compacto(nombreArchivo.replace(/\.[^/.]+$/, ""));
       if (!base) return null;
@@ -1068,6 +1116,34 @@
       return mejor;
     }
 
+    // Guarda la portada de un álbum. Devuelve "animada", "fija" o null si no se pudo.
+    async function guardarPortadaAlbum(clave, f) {
+      try {
+        if (esVideoPortada(f)) {
+          await transaccion("animadas", "readwrite", s => s.put({ clave, video: f, nombre: f.name }));
+          clavesAnimadas.add(clave);
+          return "animada";
+        }
+        await transaccion("portadas", "readwrite", s => s.put({ clave, imagen: f, nombre: f.name }));
+        const anterior = portadasAlbum.get(clave);
+        portadasAlbum.set(clave, URL.createObjectURL(f));
+        if (anterior) URL.revokeObjectURL(anterior);
+        return "fija";
+      } catch (e) { return null; }
+    }
+
+    function refrescarPortadaActual() {
+      claveVideo = null;                           // fuerza a recargar el video de la canción que suena
+      if (cancion && !hablando) mostrarActual();
+    }
+
+    function avisarSinAsignar(lista) {
+      if (!lista.length) return;
+      alert("No pude saber a qué álbum van estos archivos:\n\n" + lista.slice(0, 12).join("\n") +
+        (lista.length > 12 ? `\n... y ${lista.length - 12} más` : "") +
+        "\n\nPonles de nombre el del álbum (por ejemplo «Currents.mp4» o «Tame Impala - Currents.jpg») o déjalos dentro de la carpeta de su álbum.");
+    }
+
     selectorPortadas.addEventListener("change", async () => {
       const archivos = Array.from(selectorPortadas.files);
       selectorPortadas.value = "";
@@ -1078,37 +1154,115 @@
       const sinAsignar = [];
       aviso(`Asignando ${archivos.length} archivos...`, 0);
       for (const f of archivos) {
-        const video = esVideoPortada(f), imagen = !video && esImagenPortada(f);
-        const album = (video || imagen) ? albumParaArchivo(f.name, albumes) : null;
+        const album = (esVideoPortada(f) || esImagenPortada(f)) ? albumParaArchivo(f.name, albumes) : null;
         if (!album) { sinAsignar.push(f.name); continue; }
-        try {
-          if (video) {
-            await transaccion("animadas", "readwrite", s => s.put({ clave: album.clave, video: f, nombre: f.name }));
-            clavesAnimadas.add(album.clave);
-            animadas++;
-          } else {
-            await transaccion("portadas", "readwrite", s => s.put({ clave: album.clave, imagen: f, nombre: f.name }));
-            const anterior = portadasAlbum.get(album.clave);
-            portadasAlbum.set(album.clave, URL.createObjectURL(f));
-            if (anterior) URL.revokeObjectURL(anterior);
-            fijas++;
-          }
-        } catch (e) { sinAsignar.push(f.name + " (no se pudo guardar)"); }
+        const r = await guardarPortadaAlbum(album.clave, f);
+        if (r === "animada") animadas++; else if (r === "fija") fijas++; else sinAsignar.push(f.name + " (no se pudo guardar)");
       }
-      claveVideo = null;                 // fuerza a recargar el video de la canción que suena
-      if (cancion && !hablando) mostrarActual();   // vuelve a mostrar la portada (y su video) de la canción que suena
+      refrescarPortadaActual();
       renderizar();
       aviso(`Portadas: ${animadas} animadas y ${fijas} fijas` + (sinAsignar.length ? `. Sin asignar: ${sinAsignar.length}` : ""), 4000);
-      if (sinAsignar.length) {
-        alert("No pude saber a qué álbum van estos archivos:\n\n" + sinAsignar.slice(0, 12).join("\n") +
-          (sinAsignar.length > 12 ? `\n... y ${sinAsignar.length - 12} más` : "") +
-          "\n\nPonles de nombre el del álbum (por ejemplo «Currents.mp4» o «Tame Impala - Currents.jpg») y vuelve a importarlos.");
-      }
+      avisarSinAsignar(sinAsignar);
     });
+
+    // ========== Importar una carpeta entera ==========
+    // Se elige una carpeta (por ejemplo "Música") y la app recorre sus subcarpetas: añade todas las canciones y,
+    // si dentro de la carpeta de un álbum hay un MP4 o un JPG, se usan como su portada animada o fija.
+    const EXT_AUDIO = /\.(flac|mp3|m4a|aac|ogg|oga|opus|wav|wma|aiff?|alac)$/i;
+
+    async function recorrerCarpeta(carpeta, ruta, salida) {
+      for await (const [nombre, h] of carpeta.entries()) {
+        if (nombre.startsWith(".")) continue;
+        if (h.kind === "directory") await recorrerCarpeta(h, [...ruta, nombre], salida);
+        else if (EXT_AUDIO.test(nombre)) salida.audio.push({ h, ruta, nombre });
+        else if (/\.(mp4|m4v|mov)$/i.test(nombre)) salida.video.push({ h, ruta, nombre });
+        else if (/\.(jpe?g|png|webp)$/i.test(nombre)) salida.imagen.push({ h, ruta, nombre });
+      }
+    }
+
+    const puntosImagen = (n) => /^(cover|folder|front|artwork|albumart|portada)\b/i.test(n) ? 2 : /back|booklet|inlay|disc|cd\d/i.test(n) ? -1 : 0;
+
+    async function importarCarpeta() {
+      if (!window.showDirectoryPicker) {
+        aviso("Este navegador no permite elegir carpetas. Usa «Añadir canciones».", 4500);
+        return;
+      }
+      let raiz;
+      try { raiz = await window.showDirectoryPicker({ id: "musica", mode: "read" }); }
+      catch (e) {
+        if (!e || e.name !== "AbortError") aviso("Android no dejó abrir esa carpeta. Elige la carpeta de música, o una carpeta dentro de Descargas (no Descargas entera).", 6000);
+        return;
+      }
+      let candado = null;                    // mantiene la pantalla encendida mientras importa
+      try { if (navigator.wakeLock) candado = await navigator.wakeLock.request("screen"); } catch (e) {}
+      try {
+        const hallado = { audio: [], video: [], imagen: [] };
+        aviso("Buscando música en la carpeta...", 0);
+        await recorrerCarpeta(raiz, [raiz.name], hallado);
+        if (!hallado.audio.length) { aviso("No encontré canciones en esa carpeta."); return; }
+        const orden = (a, b) => (a.ruta.join("/") + "/" + a.nombre).localeCompare(b.ruta.join("/") + "/" + b.nombre, "es", { numeric: true });
+        hallado.audio.sort(orden);
+
+        const pistas = [];                   // cada canción hallada y la carpeta donde estaba
+        let nuevas = 0, repetidas = 0, fallo = false;
+        for (let n = 0; n < hallado.audio.length; n++) {
+          const { h, ruta } = hallado.audio[n];
+          aviso(`Importando ${n + 1} de ${hallado.audio.length}...`, 0);
+          let archivo;
+          try { archivo = await h.getFile(); } catch (e) { continue; }
+          const r = await importarArchivo(archivo, ruta);
+          if (r.error) { fallo = true; break; }
+          pistas.push({ ruta, cancion: r.ficha });
+          if (r.nueva) nuevas++; else repetidas++;
+        }
+        ordenar();
+        renderizar();
+
+        // Portadas: cada MP4/JPG va al álbum de las canciones que hay dentro de su carpeta
+        const albumes = agrupar().albumes;
+        const porAlbum = new Map();          // álbum -> { videos: [], imagenes: [] }
+        const sinAsignar = [];
+        for (const tipo of ["video", "imagen"]) {
+          for (const { h, ruta, nombre } of hallado[tipo]) {
+            let f;
+            try { f = await h.getFile(); } catch (e) { continue; }
+            const dentro = pistas.filter(p => ruta.every((x, i) => p.ruta[i] === x));
+            const claves = [...new Set(dentro.map(p => claveAlbum(p.cancion)))];
+            let album = null;
+            if (claves.length === 1) album = albumes.find(a => a.clave === claves[0]);
+            else if (claves.length > 1) album = albumParaArchivo(nombre, albumes.filter(a => claves.includes(a.clave)));
+            else album = albumParaArchivo(nombre, albumes);
+            if (!album) { sinAsignar.push(ruta.slice(1).concat(nombre).join("/")); continue; }
+            if (!porAlbum.has(album.clave)) porAlbum.set(album.clave, { videos: [], imagenes: [] });
+            porAlbum.get(album.clave)[tipo === "video" ? "videos" : "imagenes"].push(f);
+          }
+        }
+        let animadas = 0, fijas = 0;
+        for (const [clave, { videos, imagenes }] of porAlbum) {
+          if (videos.length) {
+            const v = videos.slice().sort((a, b) => (/animad|motion|cover/i.test(b.name) ? 1 : 0) - (/animad|motion|cover/i.test(a.name) ? 1 : 0) || b.size - a.size)[0];
+            if (await guardarPortadaAlbum(clave, v) === "animada") animadas++;
+          }
+          if (imagenes.length) {
+            const i = imagenes.slice().sort((a, b) => puntosImagen(b.name) - puntosImagen(a.name) || b.size - a.size)[0];
+            if (await guardarPortadaAlbum(clave, i) === "fija") fijas++;
+          }
+        }
+        refrescarPortadaActual();
+        renderizar();
+        const texto = fallo ? "Se detuvo: no se pudo guardar (¿falta espacio en el teléfono?). "
+          : `Listo: ${nuevas} canciones nuevas` + (repetidas ? ` (${repetidas} ya estaban)` : "") + ". ";
+        aviso(texto + `Portadas: ${animadas} animadas y ${fijas} fijas.`, 7000);
+        avisarSinAsignar(sinAsignar);
+      } finally {
+        try { if (candado) candado.release(); } catch (e) {}
+      }
+    }
 
     // ========== Menús de opciones ==========
     function menuBiblioteca() {
       mostrarHoja("Biblioteca", [
+        { texto: "Añadir carpeta de música…", accion: importarCarpeta },
         { texto: "Añadir canciones", accion: () => selector.click() },
         { texto: "Importar portadas (MP4 y JPG)…", accion: () => selectorPortadas.click() },
         { texto: "Vaciar biblioteca", peligro: true, accion: vaciarBiblioteca }
@@ -1477,10 +1631,13 @@
     }
 
     // ----- Qué canción suena -----
+    // La radio solo elige canciones de sus artistas que estén en Favoritas
+    function radioPool() { return canciones.filter(c => favoritos.has(c.id) && artistaRadio(c)); }
+
     function radioElegir(despuesDe) {
-      const validas = canciones.filter(c => artistaRadio(c));
+      const validas = radioPool();
       if (!validas.length) return null;
-      radioBolsa = radioBolsa.filter(c => canciones.includes(c));
+      radioBolsa = radioBolsa.filter(c => validas.includes(c));
       if (!radioBolsa.length) radioBolsa = barajar(validas.filter(c => c !== despuesDe || validas.length === 1));
       // Nunca dos canciones seguidas del mismo artista (si hay más de uno)
       const art = despuesDe ? artistaRadio(despuesDe) : null;
@@ -1521,6 +1678,7 @@
 
     // Se acabó la canción: o entra Mimi, o sigue la siguiente
     function radioFinCancion() {
+      if (radioSig && !favoritos.has(radioSig.id)) { radioSig = radioElegir(radioActual); radioCharla = null; }   // la quitaste de favoritas
       const siguiente = radioSig || radioElegir(radioActual);
       if (!siguiente) { radioApagar(); return; }
       const plan = radioCharla;
@@ -1536,8 +1694,10 @@
 
     // ----- Encender y apagar -----
     function iniciarRadio() {
-      if (!canciones.some(c => artistaRadio(c))) {
-        aviso("Añade canciones de los artistas de la radio para empezar", 3500);
+      if (!radioPool().length) {
+        aviso(canciones.some(c => artistaRadio(c))
+          ? "Marca con el corazón canciones de estos artistas para que suenen en la radio"
+          : "Añade canciones de los artistas de la radio para empezar", 4000);
         return;
       }
       salirRadio();
@@ -1568,6 +1728,7 @@
       try { speechSynthesis.cancel(); } catch (e) {}
       if (radioCerrando) { radioApagar(); return; }   // si toca otra vez durante la despedida, se corta
       const cierre = elegirClip(c => c.tipo === "cierre");
+      pausaUsuario = true;
       audio.pause();
       radioCharla = null;
       if (cierre) { radioCerrando = true; hablarSecuencia([cierre], radioApagar); }
@@ -1578,6 +1739,7 @@
     // Apaga todo: sin radio, sin canción, sin mini reproductor
     function radioApagar() {
       salirRadio();
+      pausaUsuario = true;
       audio.pause();
       audio.removeAttribute("src");
       cancion = null; cola = []; colaOriginal = []; pos = -1;
@@ -1718,14 +1880,29 @@
         return;
       }
       if (!cancion) { if (canciones.length) reproducirLista(canciones, 0); return; }
-      audio.paused ? audio.play() : audio.pause();
+      if (audio.paused) audio.play(); else { pausaUsuario = true; audio.pause(); }
     }
     document.querySelectorAll(".btn-play").forEach(b => b.addEventListener("click", alternar));
     document.querySelectorAll(".btn-siguiente").forEach(b => b.addEventListener("click", siguiente));
     document.querySelectorAll(".btn-anterior").forEach(b => b.addEventListener("click", anterior));
 
-    audio.addEventListener("play",  () => { document.body.classList.add("reproduciendo"); sincronizarVideo(); });
-    audio.addEventListener("pause", () => { document.body.classList.remove("reproduciendo"); sincronizarVideo(); });
+    let pausaUsuario = false;   // ¿la pausa la pediste tú?
+    let reintentoPausa = 0;
+    audio.addEventListener("play",  () => {
+      document.body.classList.add("reproduciendo"); sincronizarVideo(); pausaUsuario = false; reintentoPausa++;
+      if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "playing";
+    });
+    audio.addEventListener("pause", () => {
+      document.body.classList.remove("reproduciendo"); sincronizarVideo();
+      if ("mediaSession" in navigator) navigator.mediaSession.playbackState = "paused";
+      // Con la pantalla apagada el sistema a veces pausa solo; en la radio, si tú no pausaste, seguimos
+      if (modoRadio && !pausaUsuario && !audio.ended && !radioCerrando && !(hablando && hablandoMovil)) {
+        const intento = ++reintentoPausa;
+        [300, 1500, 4000].forEach(ms => setTimeout(() => {
+          if (intento === reintentoPausa && modoRadio && !pausaUsuario && audio.paused && !audio.ended) audio.play().catch(() => {});
+        }, ms));
+      }
+    });
 
     // ========== Barras de progreso y volumen ==========
     function formato(segundos) {
@@ -1815,7 +1992,7 @@
     if ("mediaSession" in navigator) {
       const accion = (nombre, f) => { try { navigator.mediaSession.setActionHandler(nombre, f); } catch (e) {} };
       accion("play",          () => audio.play());
-      accion("pause",         () => audio.pause());
+      accion("pause",         () => { pausaUsuario = true; audio.pause(); });
       accion("previoustrack", anterior);
       accion("nexttrack",     siguiente);
       accion("seekto",        (d) => { audio.currentTime = d.seekTime; });
