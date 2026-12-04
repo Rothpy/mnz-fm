@@ -1,6 +1,6 @@
 // Service worker: guarda la app en el teléfono para que abra sin internet.
 
-const CACHE = "mi-radio-v6";   // al subir de versión se borran los audios viejos guardados (la voz anterior)
+const CACHE = "mi-radio-v7";   // al subir de versión se borran los audios viejos guardados (la voz anterior)
 const ARCHIVOS = [
   "./", "./index.html", "./manifest.json", "./icon-192.png", "./icon-512.png",
   "./icono-play.png", "./icono-pausa.png", "./icono-adelante.png", "./icono-atras.png"
@@ -60,7 +60,7 @@ self.addEventListener("fetch", evento => {
 
   if (esDeLaApp) {
     evento.respondWith(
-      fetch(peticion)
+      fetch(peticion, { cache: "no-cache" })   // pregunta siempre al servidor si hay versión nueva
         .then(respuesta => {
           if (respuesta.status === 200) {
             const copia = respuesta.clone();
